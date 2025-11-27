@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>GabonVacances App</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #f8fafc; -webkit-tap-highlight-color: transparent; }
+        .glass { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(12px); border-top: 1px solid rgba(255, 255, 255, 0.5); }
+        .glass-card { background: white; border: 1px solid #f1f5f9; box-shadow: 0 2px 8px rgba(0,0,0,0.04); }
+        .view-section { display: none; opacity: 0; transition: opacity 0.3s ease; }
+        .view-section.active { display: flex; opacity: 1; }
+        .spinner { width: 24px; height: 24px; border: 3px solid #e2e8f0; border-top-color: #009E60; border-radius: 50%; animation: spin 1s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .input-field { width: 100%; padding: 14px; background: #f1f5f9; border-radius: 12px; font-size: 14px; outline: none; border: 2px solid transparent; transition: all 0.2s; }
+        .input-field:focus { background: white; border-color: #009E60; box-shadow: 0 4px 12px rgba(0,158,96,0.1); }
+    </style>
+</head>
+<body class="h-screen w-full overflow-hidden flex flex-col text-slate-900 bg-slate-50">
+
+    <!-- LOADER GLOBAL -->
+    <div id="globalLoader" class="fixed inset-0 z-[300] bg-white/80 backdrop-blur-sm hidden flex-col items-center justify-center">
+        <div class="spinner w-10 h-10 border-4 mb-2"></div>
+        <p class="text-xs font-bold text-slate-500 uppercase tracking-widest">Connexion...</p>
+    </div>
+
+    <!-- SPLASH SCREEN -->
+    <div id="splashScreen" class="fixed inset-0 z-[200] bg-slate-900 flex flex-col items-center justify-center transition-opacity duration-500">
+        <div class="w-24 h-24 bg-gradient-to-br from-green-500 to-green-700 rounded-3xl flex items-center justify-center mb-6 shadow-2xl shadow-green-900/50 rotate-3">
+            <i class="ph-bold ph-paper-plane-tilt text-5xl text-white"></i>
+        </div>
+        <h1 class="text-3xl font-extrabold text-white tracking-tight">Gabon<span class="text-yellow-400">Vacances</span></h1>
+        <p class="text-slate-400 text-xs mt-2 font-medium">Connexion DB...</p>
+        <div class="absolute bottom-8 opacity-50 flex flex-col items-center">
+            <span class="text-[9px] uppercase tracking-widest text-slate-500">Réalisé par</span>
+            <span class="text-white font-bold text-sm">Lloydcorp</span>
+        </div>
+    </div>
+
+    <!-- AUTH VIEW -->
+    <div id="viewAuth" class="view-section flex-col items-center justify-center w-full h-full p-6 relative z-[50]">
+        <div class="w-full max-w-md bg-white p-8 rounded-[2rem] shadow-xl border border-slate-100 relative z-10">
+            <div class="text-center mb-8">
+                <h2 class="text-2xl font-extrabold text-slate-800">Bienvenue</h2>
+                <p class="text-slate-500 text-sm">Connectez-vous pour commencer.</p>
+            </div>
+
+            <!-- LOGIN FORM -->
+            <div id="formLogin">
+                <form onsubmit="window.app.auth.login(event)" class="space-y-4">
+                    <div class="relative"><i class="ph-bold ph-user absolute left-4 top-4 text-slate-400"></i><input type="text" id="loginId" class="input-field pl-11" placeholder="Identifiant / Téléphone" required></div>
+                    <div class="relative"><i class="ph-bold ph-lock-key absolute left-4 top-4 text-slate-400"></i><input type="password" id="loginPass" class="input-field pl-11" placeholder="Mot de passe" required></div>
+                    <button type="submit" class="w-full bg-slate-900 text-white py-4 rounded-xl font-bold hover:bg-slate-800 transition shadow-lg transform active:scale-95">Connexion</button>
+                </form>
+                <div class="mt-6 text-center"><button onclick="window.app.ui.toggleAuth('register')" class="text-sm font-bold text-green-600 hover:underline">Créer un compte</button></div>
+            </div>
+
+            <!-- REGISTER FORM -->
+            <div id="formRegister" class="hidden">
+                <div class="flex bg-slate-100 p-1 rounded-xl mb-4">
+                    <button onclick="window.app.ui.switchReg('seeker')" id="btnRegSeeker" class="flex-1 py-2 rounded-lg text-xs font-bold bg-white shadow-sm text-green-700 transition">Candidat</button>
+                    <button onclick="window.app.ui.switchReg('company')" id="btnRegCompany" class="flex-1 py-2 rounded-lg text-xs font-bold text-slate-400 transition">Entreprise</button>
+                </div>
+                <form onsubmit="window.app.auth.register(event)" class="space-y-3">
+                    <input type="hidden" id="regType" value="seeker">
+                    <div id="fieldsSeeker" class="space-y-3">
+                        <div class="grid grid-cols-2 gap-3"><input type="text" id="regNom" placeholder="Nom" class="input-field"><input type="text" id="regPrenom" placeholder="Prénom" class="input-field"></div>
+                        <div class="grid grid-cols-2 gap-3"><input type="number" id="regAge" placeholder="Âge" class="input-field"><select id="regSexe" class="input-field bg-white"><option value="H">Homme</option><option value="F">Femme</option></select></div>
+                    </div>
+                    <div id="fieldsCompany" class="hidden space-y-3">
+                        <input type="text" id="regCoName" placeholder="Nom de l'entreprise" class="input-field">
+                        <div class="grid grid-cols-2 gap-3"><select id="regCoCity" class="input-field bg-white"><option>Libreville</option><option>Port-Gentil</option><option>Franceville</option></select><input type="text" id="regCoAddr" placeholder="Quartier" class="input-field"></div>
+                    </div>
+                    <input type="tel" id="regPhone" placeholder="WhatsApp (074...)" required class="input-field">
+                    <input type="password" id="regPass" placeholder="Mot de passe" required class="input-field">
+                    <button type="submit" class="w-full bg-green-600 text-white py-3.5 rounded-xl font-bold mt-2 shadow-lg">S'inscrire</button>
+                </form>
+                <div class="mt-4 text-center"><button onclick="window.app.ui.toggleAuth('login')" class="text-sm font-semibold text-slate-400">Retour</button></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN APP VIEW -->
+    <div id="viewApp" class="view-section flex-col h-full w-full relative z-[10]">
+        
+        <!-- HEADER -->
+        <header class="glass h-16 px-5 flex justify-between items-center z-20 shrink-0 sticky top-0">
+            <div class="flex items-center gap-3">
+                <div class="w-8 h-8 bg-green-600 rounded-lg flex items-center justify-center text-white"><i class="ph-bold ph-paper-plane-tilt"></i></div>
+                <div><h1 class="font-bold text-lg leading-none">Gabon<span class="text-green-600">Vacances</span></h1><p id="roleBadge" class="text-[10px] font-bold text-slate-400 uppercase">Bienvenue</p></div>
+            </div>
+            <button onclick="window.app.auth.logout()" class="w-9 h-9 bg-white border border-slate-200 rounded-full flex items-center justify-center text-slate-400 hover:text-red-500"><i class="ph-bold ph-sign-out"></i></button>
+        </header>
+
+        <!-- CONTENT -->
+        <main id="mainContainer" class="flex-1 overflow-y-auto no-scrollbar pb-24 p-5">
+            
+            <!-- ADMIN DASHBOARD -->
+            <div id="adminPanel" class="hidden mb-6 space-y-3">
+                <div class="bg-slate-900 rounded-2xl p-5 text-white shadow-xl relative overflow-hidden">
+                    <div class="flex justify-between items-center relative z-10">
+                        <div><h2 class="text-lg font-bold">Admin Lloydcorp</h2><p class="text-xs text-slate-400">Gestion complète</p></div>
+                        <button onclick="window.app.jobs.openEditor()" class="bg-green-500 hover:bg-green-400 text-white px-4 py-2 rounded-lg text-xs font-bold shadow-lg flex items-center gap-2"><i class="ph-bold ph-plus"></i> PUBLIER</button>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div onclick="window.app.admin.showUsers()" class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100"><p class="text-2xl font-bold" id="statUsers">0</p><p class="text-[10px] text-slate-400 font-bold uppercase">Utilisateurs</p></div>
+                    <div onclick="window.app.admin.showSubs()" class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 flex justify-between items-end"><div><p class="text-2xl font-bold" id="statPending">0</p><p class="text-[10px] text-slate-400 font-bold uppercase">Paiements</p></div><span id="pendingDot" class="w-2 h-2 bg-red-500 rounded-full hidden"></span></div>
+                    <div onclick="window.app.admin.showApps()" class="col-span-2 bg-white p-4 rounded-2xl shadow-sm border border-slate-100"><p class="text-xl font-bold flex items-center gap-2"><i class="ph-bold ph-whatsapp-logo text-green-500"></i> <span id="statClicks">0</span> Clics</p><p class="text-[10px] text-slate-400 font-bold uppercase">Historique Candidatures WhatsApp</p></div>
+                </div>
+            </div>
+
+            <!-- COMPANY DASHBOARD -->
+            <div id="companyPanel" class="hidden mb-6">
+                <div class="bg-blue-600 rounded-2xl p-5 text-white shadow-lg shadow-blue-200 flex justify-between items-center">
+                    <div><h2 class="font-bold">Espace Pro</h2><p class="text-xs text-blue-100">Gérez vos offres</p></div>
+                    <button onclick="window.app.jobs.openEditor()" class="bg-white text-blue-700 px-4 py-2 rounded-lg text-xs font-bold shadow flex items-center gap-2"><i class="ph-bold ph-plus"></i> NOUVELLE</button>
+                </div>
+            </div>
+
+            <!-- SEARCH & FEED -->
+            <div id="searchSection" class="sticky top-0 z-10 bg-[#f8fafc] pb-2">
+                <div class="relative"><i class="ph-bold ph-magnifying-glass absolute left-4 top-3.5 text-slate-400"></i><input type="text" id="searchInput" onkeyup="window.app.jobs.filter()" placeholder="Rechercher un job..." class="input-field pl-10 bg-white shadow-sm"></div>
+            </div>
+
+            <div class="flex justify-between items-end mb-4 px-1 mt-2">
+                <h3 class="font-bold text-lg text-slate-800">Offres</h3>
+                <span id="feedCount" class="text-xs font-bold text-slate-400 bg-slate-200 px-2 py-1 rounded">...</span>
+            </div>
+
+            <div id="jobsGrid" class="space-y-4"></div>
+            <div class="mt-8 text-center"><p class="text-[9px] font-bold text-slate-300 uppercase tracking-widest">Powered by Lloydcorp</p></div>
+        </main>
+
+        <!-- BOTTOM NAV -->
+        <nav class="glass h-20 fixed bottom-0 w-full flex justify-around items-center px-4 pb-2 z-30 shadow-[0_-5px_15px_rgba(0,0,0,0.02)]">
+            <button onclick="window.app.ui.scrollTop()" class="flex flex-col items-center justify-center w-14 text-slate-400 hover:text-green-600 transition"><i class="ph-fill ph-house text-2xl mb-1"></i><span class="text-[9px] font-bold">Accueil</span></button>
+            <button onclick="location.reload()" class="-mt-8 w-14 h-14 bg-slate-900 rounded-full shadow-lg shadow-slate-900/30 flex items-center justify-center text-white border-4 border-[#f8fafc] active:scale-95 transition"><i class="ph-bold ph-arrows-clockwise text-xl"></i></button>
+            <button onclick="window.open('https://wa.me/241076225865','_blank')" class="flex flex-col items-center justify-center w-14 text-slate-400 hover:text-green-600 transition"><i class="ph-fill ph-whatsapp-logo text-2xl mb-1"></i><span class="text-[9px] font-bold">Support</span></button>
+        </nav>
+    </div>
+
+    <!-- MODALS -->
+    
+    <!-- Modal Paiement -->
+    <div id="modalPay" class="fixed inset-0 z-[100] bg-slate-900/80 backdrop-blur-sm hidden flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-sm rounded-[2rem] p-6 shadow-2xl relative animate-[float_0.3s_ease-out]">
+            <button onclick="window.app.ui.closeModal('modalPay')" class="absolute top-4 right-4 text-slate-300"><i class="ph-bold ph-x text-xl"></i></button>
+            <div class="text-center mb-6"><div class="w-12 h-12 bg-yellow-100 rounded-full flex items-center justify-center mx-auto mb-2 text-yellow-600"><i class="ph-fill ph-crown text-2xl"></i></div><h3 class="font-bold text-lg">Accès VIP (1000 FCFA)</h3><p class="text-xs text-slate-500">Paiement unique à vie.</p></div>
+            <div class="space-y-2 mb-4">
+                <div class="flex justify-between p-3 bg-slate-50 border border-slate-100 rounded-xl flex justify-between items-center"><span class="text-xs font-bold text-red-600">Airtel Money</span><span class="text-sm font-mono font-bold">076 22 58 65</span></div>
+                <div class="flex justify-between p-3 bg-slate-50 border border-slate-100 rounded-xl flex justify-between items-center"><span class="text-xs font-bold text-blue-600">Moov Money</span><span class="text-sm font-mono font-bold">062 37 14 56</span></div>
+            </div>
+            <form onsubmit="window.app.payment.submit(event)" class="space-y-3">
+                <div><label class="text-[10px] font-bold text-slate-400 uppercase">Votre Numéro (qui a payé)</label><input type="tel" id="payPhone" class="input-field" placeholder="074..." required></div>
+                <div><label class="text-[10px] font-bold text-slate-400 uppercase">Preuve (ID Transaction)</label><textarea id="payProof" rows="2" class="input-field resize-none" placeholder="Collez le SMS..." required></textarea></div>
+                <button class="w-full bg-slate-900 text-white py-3.5 rounded-xl font-bold shadow-lg">Envoyer pour validation</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Admin Lists -->
+    <div id="modalAdminList" class="fixed inset-0 z-[100] bg-slate-900/80 backdrop-blur-sm hidden flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-md rounded-[2rem] p-6 shadow-2xl relative max-h-[80vh] flex flex-col">
+            <div class="flex justify-between items-center mb-4"><h3 class="font-bold text-lg" id="adminListTitle">Liste</h3><button onclick="window.app.ui.closeModal('modalAdminList')"><i class="ph-bold ph-x text-slate-400 text-xl"></i></button></div>
+            <div id="adminListContent" class="overflow-y-auto space-y-2 flex-1"></div>
+        </div>
+    </div>
+
+    <!-- Modal Editeur -->
+    <div id="modalEditor" class="fixed inset-0 z-[100] bg-slate-900/80 backdrop-blur-sm hidden flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-md rounded-[2rem] p-0 shadow-2xl relative flex flex-col max-h-[85vh]">
+            <div class="p-5 border-b border-slate-100 bg-white rounded-t-[2rem] flex justify-between items-center sticky top-0 z-10"><h3 class="font-bold text-lg">Éditer Annonce</h3><button onclick="window.app.ui.closeModal('modalEditor')"><i class="ph-bold ph-x text-slate-400 text-xl"></i></button></div>
+            <form onsubmit="window.app.jobs.save(event)" class="p-6 overflow-y-auto space-y-4">
+                <input type="hidden" id="editJobId">
+                <div id="adminOverride" class="hidden p-3 bg-yellow-50 border border-yellow-200 rounded-xl space-y-2"><p class="text-[10px] font-bold text-yellow-700 uppercase flex items-center gap-1"><i class="ph-fill ph-crown"></i> Admin Override</p><input type="text" id="jobCompany" placeholder="Nom entreprise" class="input-field bg-white"><input type="text" id="jobWhatsapp" placeholder="WhatsApp" class="input-field bg-white"></div>
+                <div class="space-y-1"><label class="text-[10px] font-bold text-slate-400 uppercase ml-1">Titre</label><input type="text" id="jobTitle" class="input-field" required></div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="space-y-1"><label class="text-[10px] font-bold text-slate-400 uppercase ml-1">Salaire</label><input type="text" id="jobSalary" class="input-field" required></div>
+                    <div class="space-y-1"><label class="text-[10px] font-bold text-slate-400 uppercase ml-1">Catégorie</label><select id="jobCategory" class="input-field bg-white"><option>Restauration</option><option>Vente</option><option>Logistique</option><option>Stage</option><option>Autre</option></select></div>
+                </div>
+                <div class="grid grid-cols-2 gap-3"><div class="space-y-1"><label class="text-[10px] font-bold text-slate-400 uppercase ml-1">Ville</label><input type="text" id="jobLoc" class="input-field bg-slate-50" required></div><div class="space-y-1"><label class="text-[10px] font-bold text-slate-400 uppercase ml-1">Quartier</label><input type="text" id="jobAddr" class="input-field" required></div></div>
+                <div class="space-y-1"><label class="text-[10px] font-bold text-slate-400 uppercase ml-1">Description</label><textarea id="jobDesc" rows="4" class="input-field resize-none" required></textarea></div>
+                <button class="w-full bg-slate-900 text-white py-3.5 rounded-xl font-bold shadow-lg">Enregistrer</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div id="toast" class="fixed top-6 left-1/2 -translate-x-1/2 z-[200] bg-slate-900/90 backdrop-blur text-white pl-4 pr-6 py-3 rounded-full shadow-xl translate-y-[-200%] transition-all duration-300 flex items-center gap-3 text-xs font-bold"><div class="w-2 h-2 rounded-full bg-green-400 animate-pulse"></div><span id="toastMsg">Notif</span></div>
+
+    <!-- APP LOGIC -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, getDocs, updateDoc, deleteDoc, doc, onSnapshot, query, orderBy, setDoc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+        // TA CONFIGURATION (Hardcoded for stability on mobile)
+        const firebaseConfig = {
+          apiKey: "AIzaSyD5JLqlfWMMjB-jHkHraQ1Sqfpwzmo7t6U",
+          authDomain: "gabonjob-ed27b.firebaseapp.com",
+          projectId: "gabonjob-ed27b",
+          storageBucket: "gabonjob-ed27b.firebasestorage.app",
+          messagingSenderId: "255722953836",
+          appId: "1:255722953836:web:8dbc2e07e607b64df04c49"
+        };
+
+        const appInstance = initializeApp(firebaseConfig);
+        const auth = getAuth(appInstance);
+        const db = getFirestore(appInstance);
+
+        // Connexion Anonyme Robuste
+        signInAnonymously(auth).then(() => console.log("🔥 OK")).catch((e) => console.error(e));
+
+        // ID d'Application Unique (Pour séparer les données si besoin, ici fixe)
+        const APP_ID = "gabon_vacances_prod";
+
+        window.app = {
+            user: null,
+            data: { users: [], jobs: [], apps: [] },
+
+            init: () => {
+                // Listeners
+                try {
+                    // Users
+                    onSnapshot(query(collection(db, `artifacts/${APP_ID}/public/data/users`)), (snap) => {
+                        window.app.data.users = snap.docs.map(d => ({ ...d.data(), id: d.id }));
+                        window.app.ui.updateStats();
+                        if(window.app.user && window.app.user.role !== 'admin') {
+                            const me = window.app.data.users.find(u => u.id === window.app.user.id);
+                            if(me) { window.app.user = me; window.app.ui.initRoleDisplay(); }
+                        }
+                    });
+                    // Jobs
+                    onSnapshot(query(collection(db, `artifacts/${APP_ID}/public/data/jobs`)), (snap) => {
+                        window.app.data.jobs = snap.docs.map(d => ({ ...d.data(), id: d.id }));
+                        window.app.data.jobs.sort((a,b) => b.meta.created - a.meta.created);
+                        window.app.jobs.render(window.app.data.jobs);
+                    });
+                    // Tracking Applications
+                    onSnapshot(query(collection(db, `artifacts/${APP_ID}/public/data/applications`)), (snap) => {
+                        window.app.data.apps = snap.docs.map(d => d.data());
+                        window.app.ui.updateStats();
+                    });
+                } catch(e) { console.error("DB Error", e); }
+
+                // Splash Timeout Safety (Max 5s)
+                setTimeout(() => {
+                    const splash = document.getElementById('splashScreen');
+                    if(splash.style.display !== 'none') {
+                        splash.style.opacity = '0';
+                        setTimeout(() => { 
+                            splash.style.display = 'none'; 
+                            // Try restore session
+                            const sess = JSON.parse(localStorage.getItem('gv_sess_v16'));
+                            if(sess) window.app.user = sess; 
+                            if(window.app.user) window.app.ui.loadApp(); else window.app.ui.showAuth();
+                        }, 500);
+                    }
+                }, 3000); // 3 sec load default
+            },
+
+            auth: {
+                login: async (e) => {
+                    e.preventDefault();
+                    window.app.ui.loader(true);
+                    const id = document.getElementById('loginId').value.trim();
+                    const pass = document.getElementById('loginPass').value.trim();
+                    
+                    if((id.toLowerCase() === 'admin' || id === '0000') && pass === 'gabon2024') {
+                        const admin = { id: 'admin', role: 'admin', profile: { nom: 'Super Admin' } };
+                        window.app.user = admin; localStorage.setItem('gv_sess_v16', JSON.stringify(admin));
+                        window.app.ui.loader(false); window.app.ui.loadApp(); return;
+                    }
+
+                    const found = window.app.data.users.find(u => (u.auth.phone === id || (u.profile.nom && u.profile.nom.toLowerCase() === id.toLowerCase())) && u.auth.pass === pass);
+                    window.app.ui.loader(false);
+                    if(found) { 
+                        window.app.user = found; localStorage.setItem('gv_sess_v16', JSON.stringify(found)); window.app.ui.loadApp(); 
+                    } else { window.app.ui.toast('Identifiants incorrects'); }
+                },
+                register: async (e) => {
+                    e.preventDefault();
+                    window.app.ui.loader(true);
+                    const type = document.getElementById('regType').value;
+                    const phone = document.getElementById('regPhone').value;
+                    if(window.app.data.users.find(u => u.auth.phone === phone)) { window.app.ui.loader(false); return window.app.ui.toast('Numéro déjà utilisé'); }
+
+                    const newUser = {
+                        role: type,
+                        auth: { phone, pass: document.getElementById('regPass').value },
+                        subscription: { status: 'inactive', proof: '', payPhone: '' },
+                        profile: type==='seeker' ? { nom: document.getElementById('regNom').value, prenom: document.getElementById('regPrenom').value, age: document.getElementById('regAge').value, sexe: document.getElementById('regSexe').value } : { companyName: document.getElementById('regCoName').value, city: document.getElementById('regCoCity').value, addr: document.getElementById('regCoAddr').value },
+                        createdAt: Date.now()
+                    };
+
+                    await addDoc(collection(db, `artifacts/${APP_ID}/public/data/users`), newUser);
+                    window.app.ui.loader(false); window.app.ui.toast('Compte créé !'); window.app.ui.toggleAuth('login');
+                },
+                logout: () => { localStorage.removeItem('gv_sess_v16'); location.reload(); }
+            },
+
+            jobs: {
+                render: (list) => {
+                    const cont = document.getElementById('jobsGrid');
+                    document.getElementById('feedCount').textContent = `${list.length} Offres`;
+                    if(!list.length) return cont.innerHTML = '<div class="text-center opacity-50 py-10">Aucune offre.</div>';
+
+                    cont.innerHTML = list.map(j => {
+                        const isVerified = j.isVerified;
+                        const isOwner = (window.app.user && window.app.user.id === j.ownerId) || (window.app.user && window.app.user.role === 'admin');
+                        const cardStyle = isVerified ? 'border-l-4 border-l-yellow-400' : '';
+                        
+                        return `
+                        <div class="glass-card p-5 rounded-[1.5rem] relative ${cardStyle} transition-all duration-300">
+                            ${isOwner ? `
+                                <div class="absolute top-4 right-4 flex gap-2">
+                                    <button onclick="window.app.jobs.edit('${j.id}')" class="w-8 h-8 flex items-center justify-center bg-blue-50 text-blue-500 rounded-full"><i class="ph-bold ph-pencil-simple"></i></button>
+                                    <button onclick="window.app.jobs.delete('${j.id}')" class="w-8 h-8 flex items-center justify-center bg-red-50 text-red-500 rounded-full"><i class="ph-bold ph-trash"></i></button>
+                                </div>` : ''}
+                            
+                            <div class="flex items-center gap-2 mb-3">
+                                <span class="text-[10px] font-bold uppercase px-2 py-1 rounded-md bg-slate-100 text-slate-500">${j.content.category}</span>
+                                ${isVerified ? '<span class="text-[9px] font-bold bg-yellow-100 text-yellow-700 px-2 py-0.5 rounded-full flex items-center gap-1"><i class="ph-fill ph-seal-check"></i> OFFICIEL</span>' : ''}
+                            </div>
+                            <h3 class="font-bold text-lg text-slate-800 leading-tight mb-1">${j.content.title}</h3>
+                            <p class="text-xs font-bold text-slate-400 flex items-center gap-1 mb-4"><i class="ph-fill ph-buildings"></i> ${j.company} <span class="w-1 h-1 bg-slate-300 rounded-full mx-1"></span> ${j.location.city}</p>
+                            <div class="bg-slate-50 p-3 rounded-xl mb-4 text-sm text-slate-600 leading-relaxed border border-slate-100">${j.content.desc}</div>
+                            <div class="flex justify-between items-center">
+                                <span class="font-bold text-slate-900 bg-green-50 text-green-700 px-3 py-1 rounded-lg text-sm">${j.content.salary}</span>
+                                ${window.app.user && window.app.user.role === 'seeker' ? `
+                                    <button onclick="window.app.jobs.apply('${j.id}')" class="bg-slate-900 text-white px-5 py-2.5 rounded-xl text-xs font-bold shadow-lg hover:bg-slate-700 transition flex items-center gap-2 active:scale-95">
+                                        ${window.app.user.subscription.status !== 'active' ? '<i class="ph-fill ph-lock-key text-yellow-400"></i> POSTULER' : '<i class="ph-bold ph-whatsapp-logo text-green-400"></i> POSTULER'}
+                                    </button>
+                                ` : ''}
+                            </div>
+                        </div>`;
+                    }).join('');
+                },
+                apply: async (id) => {
+                    const me = window.app.data.users.find(u => u.id === window.app.user.id);
+                    // Check payment
+                    if(me.subscription.status !== 'active') {
+                        if(me.subscription.status === 'pending') window.app.ui.toast('Validation en cours...');
+                        else document.getElementById('modalPay').classList.remove('hidden');
+                        return;
+                    }
+                    // Validated ? Track & Go
+                    try {
+                        const job = window.app.data.jobs.find(j => j.id === id);
+                        await addDoc(collection(db, `artifacts/${APP_ID}/public/data/applications`), {
+                            userId: me.id, userName: me.profile.nom, jobTitle: job.content.title, date: Date.now()
+                        });
+                        const num = job.contact.replace(/[^0-9]/g,'');
+                        window.open(`https://wa.me/${num.startsWith('241')?num:'241'+num}?text=Bonjour ${job.company}, je postule pour "${job.content.title}"`, '_blank');
+                    } catch(e) {}
+                },
+                openEditor: () => {
+                    document.getElementById('modalEditor').classList.remove('hidden');
+                    document.getElementById('editJobId').value = '';
+                    const adminOverride = document.getElementById('adminOverride');
+                    const companyInput = document.getElementById('jobCompany');
+                    const locInput = document.getElementById('jobLoc');
+                    document.getElementById('jobTitle').value=''; document.getElementById('jobSalary').value=''; document.getElementById('jobDesc').value=''; document.getElementById('jobAddr').value=''; document.getElementById('jobWhatsapp').value='';
+                    if (window.app.user.role === 'admin') {
+                        adminOverride.classList.remove('hidden');
+                        companyInput.value = ''; companyInput.placeholder = "Nom entreprise (Admin)"; locInput.value = "Libreville"; locInput.readOnly = false;
+                    } else {
+                        adminOverride.classList.add('hidden');
+                        companyInput.value = window.app.user.profile.companyName; companyInput.readOnly = true; 
+                        locInput.value = window.app.user.profile.city; locInput.readOnly = true;
+                    }
+                },
+                edit: (id) => {
+                    const job = window.app.data.jobs.find(j => j.id === id);
+                    window.app.jobs.openEditor();
+                    document.getElementById('editJobId').value = id;
+                    document.getElementById('jobTitle').value = job.content.title;
+                    document.getElementById('jobSalary').value = job.content.salary;
+                    document.getElementById('jobCategory').value = job.content.category;
+                    document.getElementById('jobDesc').value = job.content.desc;
+                    document.getElementById('jobLoc').value = job.location.city;
+                    document.getElementById('jobAddr').value = job.location.addr;
+                    if(window.app.user.role === 'admin' && job.isVerified) {
+                        document.getElementById('jobCompany').value = job.company;
+                        document.getElementById('jobWhatsapp').value = job.contact;
+                    }
+                },
+                save: async (e) => {
+                    e.preventDefault();
+                    window.app.ui.loader(true);
+                    const editId = document.getElementById('editJobId').value;
+                    let companyName = "", contactNum = "", isVerified = false;
+                    if (window.app.user.role === 'admin') {
+                        companyName = document.getElementById('jobCompany').value || "GabonVacances Officiel";
+                        contactNum = document.getElementById('jobWhatsapp').value || "076225865";
+                        isVerified = true;
+                    } else {
+                        companyName = window.app.user.profile.companyName; contactNum = window.app.user.auth.phone; isVerified = false;
+                    }
+                    const jobData = {
+                        ownerId: window.app.user.id,
+                        company: companyName, contact: contactNum, isVerified: isVerified,
+                        location: { city: document.getElementById('jobLoc').value, addr: document.getElementById('jobAddr').value },
+                        content: { title: document.getElementById('jobTitle').value, salary: document.getElementById('jobSalary').value, category: document.getElementById('jobCategory').value, desc: document.getElementById('jobDesc').value },
+                        meta: { created: Date.now() }
+                    };
+                    
+                    if(editId) await updateDoc(doc(db, `artifacts/${APP_ID}/public/data/jobs`, editId), jobData);
+                    else await addDoc(collection(db, `artifacts/${APP_ID}/public/data/jobs`), jobData);
+                    
+                    window.app.ui.loader(false); window.app.ui.closeModal('modalEditor'); window.app.ui.toast('Annonce publiée !');
+                },
+                delete: async (id) => { if(confirm('Supprimer ?')) { window.app.ui.loader(true); await deleteDoc(doc(db, `artifacts/${APP_ID}/public/data/jobs`, id)); window.app.ui.loader(false); } },
+                filter: () => {
+                    const q = document.getElementById('searchInput').value.toLowerCase();
+                    window.app.jobs.render(window.app.data.jobs.filter(j => j.content.title.toLowerCase().includes(q) || j.company.toLowerCase().includes(q)));
+                }
+            },
+
+            payment: {
+                submit: async (e) => {
+                    e.preventDefault();
+                    window.app.ui.loader(true);
+                    const phone = document.getElementById('payPhone').value;
+                    const proof = document.getElementById('payProof').value;
+                    await updateDoc(doc(db, `artifacts/${APP_ID}/public/data/users`, window.app.user.id), { "subscription.status": 'pending', "subscription.proof": proof, "subscription.payPhone": phone });
+                    window.app.ui.loader(false); window.app.ui.closeModal('modalPay'); window.app.ui.toast('Vérification en cours...');
+                }
+            },
+
+            admin: {
+                showUsers: () => {
+                    const users = window.app.data.users.filter(u => u.role !== 'admin');
+                    document.getElementById('adminListTitle').textContent = "Utilisateurs Inscrits";
+                    document.getElementById('adminListContent').innerHTML = users.length ? users.map(u => `
+                        <div class="p-3 bg-slate-50 rounded-xl border border-slate-100 flex justify-between items-center">
+                            <div><p class="font-bold text-sm">${u.profile.nom || u.profile.companyName}</p><p class="text-xs text-slate-400">${u.auth.phone} • ${u.role}</p></div>
+                            <span class="px-2 py-1 rounded text-[10px] font-bold ${u.subscription.status==='active'?'bg-green-100 text-green-700':'bg-slate-200'}">${u.subscription.status}</span>
+                        </div>`).join('') : '<p class="text-center text-slate-400 py-4 text-xs">Aucun utilisateur.</p>';
+                    document.getElementById('modalAdminList').classList.remove('hidden');
+                },
+                showSubs: () => {
+                    const pending = window.app.data.users.filter(u => u.subscription.status === 'pending');
+                    document.getElementById('adminListTitle').textContent = "Paiements en attente";
+                    document.getElementById('adminListContent').innerHTML = pending.length ? pending.map(u => `
+                        <div class="p-3 bg-slate-50 rounded-xl border border-slate-100 mb-2">
+                            <div class="flex justify-between text-xs mb-1"><strong>${u.profile.nom || u.profile.companyName}</strong><span>${u.subscription.payPhone}</span></div>
+                            <div class="bg-white p-2 rounded border border-slate-100 text-[10px] italic mb-2">${u.subscription.proof}</div>
+                            <div class="flex gap-2"><button onclick="window.app.admin.act('${u.id}','active')" class="flex-1 bg-green-500 text-white py-1.5 rounded text-xs font-bold">VALIDER</button><button onclick="window.app.admin.act('${u.id}','inactive')" class="flex-1 bg-white border border-red-200 text-red-500 py-1.5 rounded text-xs font-bold">REFUSER</button></div>
+                        </div>`).join('') : '<p class="text-center text-slate-400 py-4 text-xs">Aucune demande.</p>';
+                    document.getElementById('modalAdminList').classList.remove('hidden');
+                },
+                showApps: () => {
+                    document.getElementById('adminListTitle').textContent = "Historique Clics WhatsApp";
+                    // Sort by recent
+                    const apps = [...window.app.data.apps].sort((a,b) => b.date - a.date);
+                    document.getElementById('adminListContent').innerHTML = apps.length ? apps.map(a => `
+                        <div class="p-3 bg-slate-50 rounded-xl border border-slate-100 mb-2">
+                            <p class="text-xs font-bold text-slate-800">${a.userName} <span class="font-normal text-slate-500">a cliqué sur</span></p>
+                            <p class="text-sm text-green-600 font-bold">${a.jobTitle}</p>
+                            <p class="text-[10px] text-slate-400 mt-1">${new Date(a.date).toLocaleString()}</p>
+                        </div>`).join('') : '<p class="text-center text-slate-400 py-4 text-xs">Aucun clic enregistré.</p>';
+                    document.getElementById('modalAdminList').classList.remove('hidden');
+                },
+                act: async (uid, status) => {
+                    window.app.ui.loader(true);
+                    await updateDoc(doc(db, `artifacts/${APP_ID}/public/data/users`, uid), { "subscription.status": status });
+                    window.app.ui.loader(false); window.app.admin.showSubs(); window.app.ui.toast('Mis à jour.');
+                }
+            },
+
+            ui: {
+                showAuth: () => { document.getElementById('viewAuth').classList.add('active'); document.getElementById('viewApp').classList.remove('active'); },
+                loadApp: () => { document.getElementById('viewAuth').classList.remove('active'); document.getElementById('viewApp').classList.add('active'); window.app.ui.initRoleDisplay(); window.app.ui.updateStats(); },
+                toggleAuth: (mode) => { document.getElementById('formLogin').classList.toggle('hidden', mode !== 'login'); document.getElementById('formRegister').classList.toggle('hidden', mode === 'login'); },
+                switchReg: (type) => {
+                    document.getElementById('regType').value = type;
+                    document.getElementById('fieldsSeeker').classList.toggle('hidden', type !== 'seeker');
+                    document.getElementById('fieldsCompany').classList.toggle('hidden', type !== 'company');
+                    document.getElementById('btnRegSeeker').classList.toggle('text-green-700', type === 'seeker'); document.getElementById('btnRegCompany').classList.toggle('text-slate-400', type === 'seeker');
+                },
+                initRoleDisplay: () => {
+                    const r = window.app.user.role;
+                    document.getElementById('adminPanel').classList.toggle('hidden', r !== 'admin');
+                    document.getElementById('companyPanel').classList.toggle('hidden', r !== 'company');
+                    document.getElementById('searchSection').classList.toggle('hidden', r !== 'seeker' && r !== 'admin');
+                    const badge = document.getElementById('roleBadge');
+                    if(r === 'admin') badge.innerHTML = '<span class="text-yellow-500">ADMIN LLOYDCORP</span>';
+                    else if(r === 'company') badge.innerHTML = '<span class="text-blue-500">ESPACE PRO</span>';
+                    else {
+                        const status = window.app.data.users.find(u => u.id === window.app.user.id)?.subscription.status || 'inactive';
+                        badge.innerHTML = status === 'active' ? '<span class="text-green-500">VIP</span>' : 'GRATUIT';
+                    }
+                },
+                updateStats: () => {
+                    if(!window.app.user || window.app.user.role !== 'admin') return;
+                    document.getElementById('statUsers').textContent = window.app.data.users.length;
+                    document.getElementById('statClicks').textContent = window.app.data.apps.length;
+                    const p = window.app.data.users.filter(u => u.subscription.status === 'pending').length;
+                    document.getElementById('statPending').textContent = p;
+                    document.getElementById('pendingDot').classList.toggle('hidden', p === 0);
+                },
+                loader: (show) => document.getElementById('globalLoader').style.display = show ? 'flex' : 'none',
+                scrollTop: () => document.getElementById('mainContainer').scrollTo({top:0, behavior:'smooth'}),
+                closeModal: (id) => document.getElementById(id).classList.add('hidden'),
+                toast: (msg) => { const t = document.getElementById('toast'); document.getElementById('toastMsg').textContent = msg; t.classList.remove('translate-y-[-200%]'); setTimeout(() => t.classList.add('translate-y-[-200%]'), 3000); }
+            }
+        };
+        window.onload = window.app.init;
+    </script>
+</body>
+</html>
+
+
